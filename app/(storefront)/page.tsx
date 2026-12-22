@@ -178,7 +178,7 @@ function Hero({ t, featured }: { t: Dictionary; featured: ProductCardData[] }) {
             <div className="relative grid grid-cols-2 gap-4">
               {[
                 { label: t.home.paymentUpTo, value: t.home.upTo12x },
-                { label: t.home.pixWith, value: t.home.pix5off },
+                { label: t.home.pixPayment, value: t.home.pixAvailable },
                 { label: t.home.delivery, value: t.home.allBrazil },
                 { label: t.home.purchase, value: t.home.secure100 },
               ].map((item) => (

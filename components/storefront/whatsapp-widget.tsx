@@ -1,9 +1,10 @@
 import { WhatsAppIcon } from "@/components/icons";
 import { getDictionary } from "@/lib/i18n/server";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 export async function WhatsAppWidget({ whatsapp }: { whatsapp: string }) {
   const t = await getDictionary();
-  const digits = whatsapp.replace(/\D/g, "");
+  const digits = normalizeWhatsAppNumber(whatsapp);
   if (!digits) return null;
 
   return (

@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/storefront/page-header";
 import { ContactForm } from "@/components/storefront/contact-form";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSettings } from "@/lib/settings";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -17,6 +18,8 @@ export default async function ContactPage() {
   const t = await getDictionary();
   const settings = await getSettings();
 
+  const whatsappNumber = normalizeWhatsAppNumber(settings.whatsapp);
+
   const channels = [
     ...(settings.email
       ? [{ icon: Mail, label: "E-mail", value: settings.email, href: `mailto:${settings.email}` }]
@@ -24,13 +27,13 @@ export default async function ContactPage() {
     ...(settings.phone
       ? [{ icon: Phone, label: "Telefone", value: settings.phone, href: `tel:${settings.phone.replace(/\D/g, "")}` }]
       : []),
-    ...(settings.whatsapp
+    ...(whatsappNumber
       ? [
           {
             icon: MessageCircle,
             label: "WhatsApp",
             value: settings.whatsapp,
-            href: `https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`,
+            href: `https://wa.me/${whatsappNumber}`,
           },
         ]
       : []),

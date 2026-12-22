@@ -173,18 +173,18 @@ export function ProductDetail({ product }: { product: ProductDetailData }) {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-          <span className="flex items-center gap-1 text-amber-500">
-            <Star className="size-4 fill-current" />
-            <span className="font-semibold text-foreground">
-              {product.ratingAvg > 0 ? product.ratingAvg.toFixed(1) : "—"}
-            </span>
-          </span>
-          <span className="text-muted-foreground">
-            {fmt(t.productDetail.reviewsCount, {
-              n: product.ratingCount > 0 ? product.ratingCount : 0,
-            })}
-          </span>
-          <span className="text-muted-foreground">•</span>
+          {product.ratingCount > 0 ? (
+            <>
+              <span className="flex items-center gap-1 text-amber-500">
+                <Star className="size-4 fill-current" />
+                <span className="font-semibold text-foreground">{product.ratingAvg.toFixed(1)}</span>
+              </span>
+              <span className="text-muted-foreground">
+                {fmt(t.productDetail.reviewsCount, { n: product.ratingCount })}
+              </span>
+              <span className="text-muted-foreground">•</span>
+            </>
+          ) : null}
           <span className="min-w-0 truncate text-muted-foreground">SKU: {sku}</span>
           <a
             href="#review-form"
@@ -220,7 +220,7 @@ export function ProductDetail({ product }: { product: ProductDetailData }) {
             })}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            <span className="font-medium text-emerald-600">{t.productDetail.pixDiscount}</span> {t.productDetail.orBoleto}
+            <span className="font-medium text-emerald-600">{t.productDetail.pixAccepted}</span> {t.productDetail.orBoleto}
           </p>
         </div>
 
@@ -452,8 +452,8 @@ export function ProductDescriptionTabs({ product }: { product: ProductDetailData
                 </div>
               </div>
               <div className="mt-3 space-y-1.5">
-                {ratingCounts.map((count, i) => {
-                  const star = 5 - i;
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const count = ratingCounts[star - 1] ?? 0;
                   const total = product.reviews.length;
                   const pct = total > 0 ? Math.round((count / total) * 100) : 0;
                   return (

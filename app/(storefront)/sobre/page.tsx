@@ -36,7 +36,7 @@ export default async function AboutPage() {
   const benefits = [
     { icon: ShieldCheck, text: "Compra 100% segura" },
     { icon: CreditCard, text: "Pagamento em até 12x" },
-    { icon: Zap, text: "Pix com desconto" },
+    { icon: Zap, text: "Pix aceito" },
     { icon: Truck, text: "Entrega para todo o Brasil" },
     { icon: Headset, text: "Atendimento próximo" },
     { icon: RefreshCcw, text: "Trocas e devoluções facilitadas" },
@@ -87,7 +87,7 @@ export default async function AboutPage() {
         <section className="mt-14 rounded-2xl bg-primary p-8 text-center text-primary-foreground sm:p-10">
           <h2 className="text-2xl font-bold tracking-tight">Pronto para comprar?</h2>
           <p className="mt-2 text-sm opacity-90">
-            Explore as ofertas e aproveite frete, descontos e uma entrega pensada para você.
+            Explore as ofertas e aproveite frete e uma entrega pensada para você.
           </p>
           <Link
             href="/produtos"

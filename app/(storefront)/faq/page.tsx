@@ -16,7 +16,7 @@ const faqs: { question: string; answer: string }[] = [
   {
     question: "Quais formas de pagamento vocês aceitam?",
     answer:
-      "Aceitamos Pix, cartão de crédito (em até 12x) e boleto bancário, com pagamento processado pela Appmax — uma plataforma segura e homologada. O Pix pode ter desconto nas condições da loja.",
+      "Aceitamos Pix, cartão de crédito (em até 12x) e boleto bancário, com pagamento processado pela Appmax — uma plataforma segura e homologada.",
   },
   {
     question: "O pagamento é seguro?",

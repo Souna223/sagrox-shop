@@ -16,10 +16,12 @@ import {
 } from "@/components/icons";
 import type { SiteSettings } from "@/lib/settings";
 import { getDictionary } from "@/lib/i18n/server";
+import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
 
 export async function Footer({ settings }: { settings: SiteSettings }) {
   const year = new Date().getFullYear();
   const t = await getDictionary();
+  const whatsappNumber = normalizeWhatsAppNumber(settings.whatsapp);
 
   return (
     <footer className="mt-auto border-t bg-muted/40">
@@ -69,10 +71,10 @@ export async function Footer({ settings }: { settings: SiteSettings }) {
           <div>
             <h3 className="mb-3 text-sm font-semibold">{t.footer.support}</h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              {settings.whatsapp ? (
+              {whatsappNumber ? (
                 <li className="flex items-center gap-2">
                   <WhatsAppIcon className="size-4" />
-                  <a href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`} className="hover:text-foreground">
+                  <a href={`https://wa.me/${whatsappNumber}`} className="hover:text-foreground">
                     WhatsApp
                   </a>
                 </li>
