@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCPF } from "@/lib/br";
 
 export const registerSchema = z.object({
   name: z.string().min(2, "Informe seu nome completo."),
@@ -223,7 +224,7 @@ const checkoutAddressSchema = z.object({
 export const checkoutSchema = z.object({
   email: z.string().email("E-mail inválido."),
   customerName: z.string().min(3, "Informe seu nome completo."),
-  cpf: z.string().optional(),
+  cpf: z.string().refine((value) => isValidCPF(value), "Informe um CPF válido."),
   phone: z.string().optional(),
   items: z
     .array(

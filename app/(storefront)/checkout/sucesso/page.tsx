@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { notFound } from "next/navigation";
-import { CheckCircle2, Home, Package, Clock, Mail, FileText } from "lucide-react";
+import { CheckCircle2, Home, Package, Clock, Mail } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatBRL } from "@/lib/format";
 import { PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/constants";
-import type { PaymentStatus, PaymentMethod, OrderStatus } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/button";
-import { PixBox } from "@/components/storefront/pix-box";
 import { OrderStatusPoller } from "@/components/storefront/order-status-poller";
 import { getDictionary } from "@/lib/i18n/server";
 import { fmt } from "@/lib/i18n/dictionaries";
@@ -17,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
   return {
     title: t.pages.orderConfirmedTitle,
+    robots: { index: false, follow: false },
   };
 }
 
@@ -26,56 +24,54 @@ type PageProps = {
 
 export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
   const { order } = await searchParams;
-
-  const orderNumber = Number(order);
-  const hasValidOrder = !Number.isNaN(orderNumber) && orderNumber > 0;
-
   const t = await getDictionary();
 
-  const data = hasValidOrder
-    ? await prisma.order.findUnique({
-        where: { number: orderNumber },
-        select: {
-          number: true,
-          customerName: true,
-          email: true,
-          status: true,
-          paymentStatus: true,
-          paymentMethod: true,
-          subtotal: true,
-          discount: true,
-          shippingFee: true,
-          total: true,
-          installments: true,
-          shippingService: true,
-          shippingEstimateDays: true,
-          shippingAddress: true,
-          items: { select: { name: true, sku: true, imageUrl: true, quantity: true, unitPrice: true, totalPrice: true } },
-          payments: { select: { status: true, method: true, pixCode: true, pixQrCode: true, boletoUrl: true, boletoBarcode: true } },
-          createdAt: true,
-        },
-      })
-    : null;
+  const orderId = typeof order === "string" ? order.trim() : "";
+  const isPlainNumber = /^\d+$/.test(orderId);
+
+  const data =
+    orderId && !isPlainNumber
+      ? await prisma.order.findUnique({
+          where: { id: orderId },
+          select: {
+            id: true,
+            number: true,
+            customerName: true,
+            email: true,
+            status: true,
+            paymentStatus: true,
+            paymentMethod: true,
+            subtotal: true,
+            discount: true,
+            shippingFee: true,
+            total: true,
+            installments: true,
+            shippingService: true,
+            shippingEstimateDays: true,
+            shippingAddress: true,
+            items: { select: { name: true, sku: true, imageUrl: true, quantity: true, unitPrice: true, totalPrice: true } },
+            payments: { select: { status: true, method: true, pixCode: true, pixQrCode: true, boletoUrl: true, boletoBarcode: true } },
+            createdAt: true,
+          },
+        })
+      : null;
 
   if (!data) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="rounded-2xl border bg-card p-8 text-center shadow-sm">
           <div className="flex flex-col items-center text-center">
-            <div className="flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40">
-              <CheckCircle2 className="size-9" />
+            <div className="flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Package className="size-9" />
             </div>
-            <h1 className="mt-4 text-2xl font-bold sm:text-3xl">Pedido confirmado</h1>
+            <h1 className="mt-4 text-2xl font-bold sm:text-3xl">Pedido não encontrado</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Obrigado! Seu pedido foi recebido e em breve você receberá a confirmação por e-mail.
+              Não encontramos este pedido. Verifique o link ou fale conosco se precisar de ajuda.
             </p>
             <div className="mt-6 flex flex-col items-center gap-3">
               <Button size="lg" render={<Link href="/" />}>
                 <Home className="size-4" /> Voltar à loja
               </Button>
-              <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Mail className="size-3.5" /> Dúvidas? Fale conosco.
-              </p>
             </div>
           </div>
         </div>
@@ -187,6 +183,7 @@ export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
               <Clock className="size-4" /> {t.success.payment}
             </h2>
             <OrderStatusPoller
+              orderId={data.id}
               orderNumber={data.number}
               initial={{
                 orderStatus: data.status,

@@ -9,13 +9,13 @@ import type { PaymentStatus, PaymentMethod, OrderStatus } from "@/generated/pris
 const APPROVED_STATUSES = new Set(["aprovado", "approved"]);
 
 export async function GET(request: NextRequest) {
-  const number = Number(request.nextUrl.searchParams.get("number"));
-  if (!number || number <= 0) {
-    return Response.json({ error: "Pedido inválido." }, { status: 400 });
+  const orderId = (request.nextUrl.searchParams.get("order") ?? "").trim();
+  if (!orderId || /^\d+$/.test(orderId)) {
+    return Response.json({ error: "Pedido não encontrado." }, { status: 404 });
   }
 
   const order = await prisma.order.findUnique({
-    where: { number },
+    where: { id: orderId },
     select: {
       id: true,
       status: true,

@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Loader2, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { PixBox } from "@/components/storefront/pix-box";
-import { PAYMENT_STATUS, PAYMENT_METHOD } from "@/lib/constants";
 import { fireClientAdEvent } from "@/lib/client-ads";
-import type { PaymentStatus, PaymentMethod, OrderStatus } from "@/generated/prisma/enums";
 
 type StatusData = {
   orderStatus: string;
@@ -28,11 +26,12 @@ const POLL_INTERVAL = 3000;
 const MAX_POLLS = 120; // 6 minutes max
 
 type Props = {
+  orderId: string;
   orderNumber: number;
   initial: StatusData;
 };
 
-export function OrderStatusPoller({ orderNumber, initial }: Props) {
+export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
   const [data, setData] = useState<StatusData>(initial);
   const pollCount = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -47,7 +46,7 @@ export function OrderStatusPoller({ orderNumber, initial }: Props) {
         return;
       }
       try {
-        const res = await fetch(`/api/orders/status?number=${orderNumber}`);
+        const res = await fetch(`/api/orders/status?order=${encodeURIComponent(orderId)}`);
         if (!res.ok) return;
         const json = (await res.json()) as StatusData;
         setData(json);
@@ -62,7 +61,7 @@ export function OrderStatusPoller({ orderNumber, initial }: Props) {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [orderNumber, initial.paymentStatus]);
+  }, [orderId, initial.paymentStatus]);
 
   const isApproved = data.paymentStatus === "APPROVED";
   const isFailed =

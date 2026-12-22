@@ -29,13 +29,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCartStore, getCartItemSubtotal, getCartItemUnitPrice } from "@/lib/store/cart-store";
-import { formatBRL } from "@/lib/format";
+import { formatBRL, formatCPF } from "@/lib/format";
 import { getMaxInstallments } from "@/lib/prices";
 import { toast } from "sonner";
 import { PixIcon, BoletoIcon } from "@/components/icons";
 import { useI18n } from "@/lib/i18n/provider";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { trackClient, getAttribution } from "@/lib/client-tracking";
+import { isValidCPF } from "@/lib/br";
 
 type CheckoutUser = {
   id: string;
@@ -86,6 +87,7 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
   const [email, setEmail] = useState(user?.email ?? "");
   const [name, setName] = useState(user?.name ?? "");
   const [cpf, setCpf] = useState("");
+  const [cpfTouched, setCpfTouched] = useState(false);
   const [phone, setPhone] = useState("");
 
   const [zip, setZip] = useState("");
@@ -130,7 +132,10 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
   const maxInstallments = getMaxInstallments(total);
   const cardInstallments = Math.min(installments, maxInstallments);
 
-  const canIdentification = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && name.trim().length >= 3;
+  const cpfDigits = cpf.replace(/\D/g, "");
+  const cpfValid = isValidCPF(cpfDigits);
+  const canIdentification =
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && name.trim().length >= 3 && cpfValid;
   const canDelivery = !!shippingCode && zip.length === 8 && street && number && neighborhood && city && state;
 
   const totalRef = useRef(total);
@@ -314,7 +319,7 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
       }
 
       clear();
-      router.push(`/checkout/sucesso?order=${json.data.orderNumber}`);
+      router.push(`/checkout/sucesso?order=${encodeURIComponent(json.data.orderId)}`);
     } catch {
       setError(t.checkout.connectionError);
       setSubmitting(false);
@@ -414,10 +419,15 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
                   <label className="mb-1.5 block text-sm font-medium">{t.checkout.cpf}</label>
                   <Input
                     value={cpf}
-                    onChange={(e) => setCpf(e.target.value)}
+                    onChange={(e) => setCpf(formatCPF(e.target.value.replace(/\D/g, "").slice(0, 11)))}
+                    onBlur={() => setCpfTouched(true)}
                     placeholder="000.000.000-00"
                     inputMode="numeric"
+                    aria-invalid={cpfTouched && !cpfValid}
                   />
+                  {cpfTouched && !cpfValid ? (
+                    <p className="mt-1 text-xs text-destructive">Informe um CPF válido.</p>
+                  ) : null}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-sm font-medium">{t.checkout.phone}</label>
