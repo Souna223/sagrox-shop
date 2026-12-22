@@ -41,6 +41,8 @@ export function ProductDetail({
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedVariationId, setSelectedVariationId] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const buyActionsRef = useRef<HTMLDivElement>(null);
 
   const addItem = useCartStore((s) => s.addItem);
   const wishlist = useWishlistStore((s) => s.items);
@@ -77,6 +79,28 @@ export function ProductDetail({
   const mainImage = variation?.imageUrl ?? images?.[selectedImage]?.url;
   const inWishlist = wishlist.includes(product.id);
   const soldOut = stock <= 0;
+
+  useEffect(() => {
+    const element = buyActionsRef.current;
+    if (!element) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyBar(!entry.isIntersecting);
+      },
+      { threshold: 0.01 },
+    );
+
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("product-buy-bar-visible", showStickyBar);
+    return () => {
+      document.body.classList.remove("product-buy-bar-visible");
+    };
+  }, [showStickyBar]);
 
   const handleAddToCart = (buyNow = false) => {
     if (soldOut) {
@@ -317,7 +341,7 @@ export function ProductDetail({
           </div>
         ) : null}
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
+        <div ref={buyActionsRef} className="mt-6 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1 rounded-lg border">
             <Button
               variant="ghost"
@@ -390,6 +414,32 @@ export function ProductDetail({
             ))}
           </div>
         ) : null}
+
+        {showStickyBar ? <div className="h-24 lg:hidden" aria-hidden="true" /> : null}
+
+        <div
+          className={`fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur transition-transform duration-200 lg:hidden ${
+            showStickyBar ? "translate-y-0" : "pointer-events-none translate-y-full"
+          }`}
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" }}
+          aria-hidden={!showStickyBar}
+        >
+          <div className="mx-auto flex max-w-7xl items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs text-muted-foreground">{product.name}</p>
+              <p className="text-lg font-bold leading-tight">{formatBRL(displayPrice)}</p>
+            </div>
+            <Button
+              size="lg"
+              className="shrink-0"
+              onClick={() => handleAddToCart(true)}
+              disabled={soldOut}
+              tabIndex={showStickyBar ? 0 : -1}
+            >
+              <Zap className="size-4" /> {t.productDetail.buyNow}
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );
