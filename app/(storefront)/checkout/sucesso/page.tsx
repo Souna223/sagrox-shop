@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { CheckCircle2, Home, Package, Clock, Mail } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { fulfillStripeSession } from "@/lib/stripe-checkout";
 import { formatBRL } from "@/lib/format";
 import { PAYMENT_METHOD, PAYMENT_STATUS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -19,15 +20,28 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type PageProps = {
-  searchParams: Promise<{ order?: string }>;
+  searchParams: Promise<{ order?: string; session_id?: string }>;
 };
 
 export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
-  const { order } = await searchParams;
+  const { order, session_id: sessionId } = await searchParams;
   const t = await getDictionary();
 
   const orderId = typeof order === "string" ? order.trim() : "";
   const isPlainNumber = /^\d+$/.test(orderId);
+
+  // O aviso da Stripe pode atrasar, então confirma aqui também antes de mostrar a página.
+  if (orderId && !isPlainNumber && typeof sessionId === "string") {
+    const pending = await prisma.payment.findFirst({
+      where: { orderId, gateway: "STRIPE", gatewayOrderId: sessionId, status: { not: "APPROVED" } },
+      select: { id: true },
+    });
+    if (pending) {
+      await fulfillStripeSession(sessionId).catch((error) => {
+        console.error(`[stripe] Falha ao confirmar a sessão ${sessionId}:`, error);
+      });
+    }
+  }
 
   const data =
     orderId && !isPlainNumber
@@ -49,8 +63,8 @@ export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
             shippingService: true,
             shippingEstimateDays: true,
             shippingAddress: true,
-            items: { select: { name: true, sku: true, imageUrl: true, quantity: true, unitPrice: true, totalPrice: true } },
-            payments: { select: { status: true, method: true, pixCode: true, pixQrCode: true, boletoUrl: true, boletoBarcode: true } },
+            items: { select: { productId: true, kitId: true, name: true, sku: true, imageUrl: true, quantity: true, unitPrice: true, totalPrice: true } },
+            payments: { select: { status: true, method: true }, orderBy: { createdAt: "desc" }, take: 1 },
             createdAt: true,
           },
         })
@@ -90,21 +104,37 @@ export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
   };
 
   const payment = data.payments[0];
+  const isPaid = payment?.status === "APPROVED";
+  const isWaiting = payment?.status === "PENDING" || payment?.status === "PROCESSING";
   const paymentStatusLabel = payment ? PAYMENT_STATUS[payment.status as keyof typeof PAYMENT_STATUS] : PAYMENT_STATUS.PENDING;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
       <div className="flex flex-col items-center text-center">
-        <div className="flex size-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40">
-          <CheckCircle2 className="size-9" />
+        <div
+          className={`flex size-16 items-center justify-center rounded-full ${
+            isPaid
+              ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          {isPaid ? <CheckCircle2 className="size-9" /> : <Clock className="size-9" />}
         </div>
-        <h1 className="mt-4 text-2xl font-bold sm:text-3xl">{t.success.orderReceived}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {fmt(t.success.thanks, { name: data.customerName, number: data.number })}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {fmt(t.success.confirmationSent, { email: data.email })}
-        </p>
+        <h1 className="mt-4 text-2xl font-bold sm:text-3xl">
+          {isPaid ? t.success.paymentConfirmed : isWaiting ? t.success.waitingPayment : t.success.notPaid}
+        </h1>
+        {isPaid ? (
+          <>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {fmt(t.success.thanks, { name: data.customerName, number: data.number })}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {fmt(t.success.confirmationSent, { email: data.email })}
+            </p>
+          </>
+        ) : isWaiting ? (
+          <p className="mt-2 text-sm text-muted-foreground">{t.success.waitingPaymentHint}</p>
+        ) : null}
       </div>
 
       <div className="mt-8 rounded-xl border">
@@ -183,6 +213,7 @@ export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
               <Clock className="size-4" /> {t.success.payment}
             </h2>
             <OrderStatusPoller
+              key={payment?.status}
               orderId={data.id}
               orderNumber={data.number}
               initial={{
@@ -194,10 +225,13 @@ export default async function CheckoutSuccessPage({ searchParams }: PageProps) {
                 paymentMethodLabel: payment?.method
                   ? (PAYMENT_METHOD[payment.method as keyof typeof PAYMENT_METHOD] ?? payment.method)
                   : null,
-                pixQrCode: payment?.pixQrCode ?? null,
-                pixCode: payment?.pixCode ?? null,
-                boletoUrl: payment?.boletoUrl ?? null,
-                boletoBarcode: payment?.boletoBarcode ?? null,
+                total: Number(data.total),
+                contentIds: data.items.map((i) => i.productId ?? i.kitId).filter((id): id is string => !!id),
+                contents: data.items.map((i) => ({
+                  id: i.productId ?? i.kitId ?? "",
+                  quantity: i.quantity,
+                  price: Number(i.unitPrice),
+                })),
               }}
             />
           </div>

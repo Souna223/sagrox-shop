@@ -243,14 +243,8 @@ export function ProductDetail({
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {fmt(t.productDetail.installmentNoInterest, {
-              x: info.installment,
-              y: formatBRL(info.installmentValue),
-            })}
-          </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            <span className="font-medium text-emerald-600">{t.productDetail.pixAccepted}</span> {t.productDetail.orBoleto}
+            <span className="font-medium text-emerald-600">{t.productDetail.pixAccepted}</span>
           </p>
           {deliveryEstimate ? (
             <p className="mt-2 text-sm text-muted-foreground">

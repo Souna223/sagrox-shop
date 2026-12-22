@@ -101,9 +101,6 @@ export function KitCard({ kit, priority = false }: { kit: KitCardData; priority?
           <div className="flex items-end justify-between gap-2">
             <div>
               <p className="text-lg font-bold text-foreground">{formatBRL(kit.unitPrice)}</p>
-              <p className="text-xs text-muted-foreground">
-                {fmt(t.productCard.installmentOf, { x: info.installment, y: formatBRL(info.installmentValue) })}
-              </p>
             </div>
             <Button
               size="icon"

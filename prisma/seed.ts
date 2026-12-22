@@ -40,7 +40,6 @@ async function main() {
     businessHours: "Segunda a sexta, das 9h às 18h",
     freeShippingThreshold: 0,
     shippingEnabled: true,
-    appmaxPublicKey: process.env.APPMax_PUBLIC_KEY ?? "",
     announcement: "",
     theme: "light",
   };
@@ -58,7 +57,7 @@ async function main() {
     {
       question: "Quais são as formas de pagamento?",
       answer:
-        "Aceitamos Pix, cartão de crédito em até 12x, cartão de débito e boleto bancário. Todos os pagamentos são processados de forma segura pela Appmax.",
+        "Aceitamos Pix e cartão de crédito. Os pagamentos são processados pela Stripe.",
     },
     {
       question: "Qual é o prazo de entrega?",

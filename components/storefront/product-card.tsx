@@ -11,7 +11,6 @@ import { useCartStore } from "@/lib/store/cart-store";
 import { useWishlistStore } from "@/lib/store/wishlist-store";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/provider";
-import { fmt } from "@/lib/i18n/dictionaries";
 import { trackClient } from "@/lib/client-tracking";
 
 export type ProductCardData = {
@@ -143,9 +142,6 @@ export function ProductCard({ product, priority = false }: { product: ProductCar
           <div className="flex items-end justify-between gap-2">
             <div>
               <p className="text-lg font-bold text-foreground">{formatBRL(price)}</p>
-              <p className="text-xs text-muted-foreground">
-                {fmt(t.productCard.installmentOf, { x: info.installment, y: formatBRL(info.installmentValue) })}
-              </p>
             </div>
             <Button
               size="icon"

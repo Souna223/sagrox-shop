@@ -24,7 +24,6 @@ const defaultSettings: Record<string, unknown> = {
   businessHours: "Segunda a sexta, das 9h às 18h",
   freeShippingThreshold: 0,
   shippingEnabled: true,
-  appmaxPublicKey: process.env.APPMax_PUBLIC_KEY ?? "",
   announcement: "",
   theme: "light",
 };

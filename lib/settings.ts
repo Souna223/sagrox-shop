@@ -18,7 +18,6 @@ export type SiteSettings = {
   freeShippingService: string;
   freeShippingDeliveryDays: number;
   shippingEnabled: boolean;
-  appmaxPublicKey: string;
   announcement: string;
   theme: string;
 };
@@ -41,7 +40,6 @@ const DEFAULTS: SiteSettings = {
   freeShippingService: "Frete Grátis",
   freeShippingDeliveryDays: 5,
   shippingEnabled: true,
-  appmaxPublicKey: "",
   announcement: "",
   theme: "light",
 };

@@ -68,28 +68,22 @@ ADMIN_PASSWORD="uma-senha-forte"
 ```
 
 > `NEXT_PUBLIC_*` são embutidos no **build**; as demais são lidas em **runtime**.
-> As variáveis de integração (Google, Appmax, Cloudinary, SMTP, analytics, OpenAI)
+> As variáveis de integração (Google, Stripe, Cloudinary, SMTP, analytics, OpenAI)
 > entram aqui também, quando você tiver as chaves.
 
-**AppMax (pagamentos)** — além do `.env`, a loja só processa pagamentos após a
-**instalação do merchant** (as credenciais de merchant são geradas e salvas no
-banco durante o fluxo de autorização, e não via env):
+**Stripe (pagamentos)**: o cliente paga com Pix ou cartão na página da Stripe.
 
 ```env
-APPMAX_CLIENT_ID="..."
-APPMAX_CLIENT_SECRET="..."
-APPMAX_ENV="production"        # sandbox | production
-APPMAX_ENABLED="true"
-APPMAX_APP_ID_UUID="..."       # ID do app no painel do AppMax (obrigatório)
-APPMAX_APP_ID_NUMERIC="..."    # ID numérico do app (validação do callback de instalação)
-APPMAX_EXTERNAL_KEY="sagrox"   # opcional
-APPMAX_CALLBACK_BASE_URL="https://seudominio.com.br"
+STRIPE_SECRET_KEY="sk_live_..."      # Stripe → Desenvolvedores → Chaves de API
+STRIPE_WEBHOOK_SECRET="whsec_..."    # criado junto com o webhook abaixo
 ```
 
-Após subir o app: **Admin → Configurações → AppMax → "Autorizar instalação no
-AppMax"**. Confirme que o card mostra **"Instalado e pronto para receber
-pagamentos"**. Cadastre o webhook
-`https://seudominio.com.br/api/webhooks/appmax` no painel do AppMax.
+No painel da Stripe, em modo de produção:
+
+1. Ative **Cartões** e **Pix** em Configurações → Métodos de pagamento, e desative boleto.
+2. Crie um webhook para `https://seudominio.com.br/api/webhooks/stripe` com os eventos
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired` e `charge.refunded`.
 
 Instale, prepare o banco e compile:
 
@@ -153,8 +147,8 @@ No hPanel: **Reiniciar** a aplicação Node.js.
 | Tela "Não autenticado" no `/admin` | `AUTH_SECRET` divergente entre build/runtime; use o mesmo valor no `.env` e no painel. |
 | Erro "UntrustedHost" no login | Falta `AUTH_TRUST_HOST="true"` (a Hostinger/Nginx faz proxy na frente do app). |
 | Botão "Entrar com Google" some | Comportamento esperado enquanto `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` estiverem vazios. |
-| AppMax "Configurado, mas ainda não instalado" | Complete a instalação do merchant em **Admin → Configurações → AppMax** (exige `APPMAX_APP_ID_UUID` no env). |
-| Checkout falha com "AppMax não está instalado" | A instalação do merchant não foi concluída; veja a linha acima. |
+| Checkout diz "indisponível no momento" | Falta `STRIPE_SECRET_KEY` nas variáveis de ambiente. Adicione e reinicie o app. |
+| Cliente pagou, mas o pedido continua aguardando | Confira em Stripe → Webhooks se os envios falharam e se `STRIPE_WEBHOOK_SECRET` é o desse webhook. Depois use **Reenviar**. |
 | E-mails não saem | Sem `SMTP_*` configurado, `lib/mail.ts` só loga no console (modo dev). Defina `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` no painel para enviar e-mails (redefinição de senha e status de pedido). |
 
 > **Recomendação**: para escala/confiabilidade reais, a Hostinger VPS (ou Cloud)

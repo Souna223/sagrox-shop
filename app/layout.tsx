@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description:
-    "Compre online com pagamento em até 12x, Pix, boleto e entrega para todo o Brasil. Ofertas exclusivas, frete rápido e compra 100% segura.",
+    "Compre online com Pix ou cartão de crédito e entrega para todo o Brasil. Ofertas exclusivas, frete rápido e compra 100% segura.",
   keywords: ["e-commerce", "loja online", "comprar online", "ofertas", "frete grátis"],
   openGraph: {
     type: "website",

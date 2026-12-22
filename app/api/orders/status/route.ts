@@ -1,12 +1,7 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAppmaxOrder } from "@/lib/appmax";
-import { updateOrderStatus } from "@/lib/admin-orders";
-import { sendOrderStatusEmail } from "@/lib/mail";
 import { PAYMENT_STATUS, PAYMENT_METHOD, ORDER_STATUS } from "@/lib/constants";
 import type { PaymentStatus, PaymentMethod, OrderStatus } from "@/generated/prisma/enums";
-
-const APPROVED_STATUSES = new Set(["aprovado", "approved"]);
 
 export async function GET(request: NextRequest) {
   const orderId = (request.nextUrl.searchParams.get("order") ?? "").trim();
@@ -25,14 +20,8 @@ export async function GET(request: NextRequest) {
       },
       payments: {
         select: {
-          id: true,
           status: true,
           method: true,
-          gatewayOrderId: true,
-          pixQrCode: true,
-          pixCode: true,
-          boletoUrl: true,
-          boletoBarcode: true,
         },
         orderBy: { createdAt: "desc" },
         take: 1,
@@ -44,34 +33,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Pedido não encontrado." }, { status: 404 });
   }
 
-  let payment = order.payments[0];
-
-  if (payment && payment.status === "PENDING" && payment.gatewayOrderId) {
-    try {
-      const appmaxOrder = await getAppmaxOrder(Number(payment.gatewayOrderId));
-      if (APPROVED_STATUSES.has(appmaxOrder.status?.toLowerCase())) {
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: "APPROVED", paidAt: new Date() },
-        });
-        await prisma.order.update({
-          where: { id: order.id },
-          data: { paymentStatus: "APPROVED", paidAt: new Date() },
-        });
-        if (order.status === "AWAITING_PAYMENT" || order.status === "PENDING") {
-          await updateOrderStatus({
-            orderId: order.id,
-            status: "PAID",
-            actor: { id: "appmax", name: "AppMax" },
-          }).catch(() => {});
-        }
-        await sendOrderStatusEmail(order.id, "paid");
-        payment = { ...payment, status: "APPROVED" };
-      }
-    } catch {
-      // Appmax API unreachable — continue with DB status
-    }
-  }
+  const payment = order.payments[0];
 
   return Response.json({
     orderStatus: order.status,
@@ -82,10 +44,6 @@ export async function GET(request: NextRequest) {
     paymentMethodLabel: payment?.method
       ? (PAYMENT_METHOD[payment.method as PaymentMethod] ?? payment.method)
       : null,
-    pixQrCode: payment?.pixQrCode ?? null,
-    pixCode: payment?.pixCode ?? null,
-    boletoUrl: payment?.boletoUrl ?? null,
-    boletoBarcode: payment?.boletoBarcode ?? null,
     total: Number(order.total),
     contentIds: order.items
       .map((i) => i.productId ?? i.kitId)

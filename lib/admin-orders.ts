@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { auditLog } from "@/lib/audit";
 import { serializeRecord } from "@/lib/serialize";
 import { ORDER_STATUS_TRANSITIONS, TERMINAL_ORDER_STATUSES } from "@/lib/constants";
-import { requestAppmaxRefund, appmaxEnabled, cents } from "@/lib/appmax";
+import { expireStripeSession, refundAtGateway } from "@/lib/stripe";
 import { sendOrderStatusEmail } from "@/lib/mail";
 import { fireAdEvent } from "@/lib/ads";
 import type { OrderStatus } from "@/generated/prisma/enums";
@@ -19,8 +19,17 @@ type StatusUpdateInput = {
   trackingUrl?: string | null;
   actor: { id: string; name?: string | null };
   ip?: string | null;
-  skipGatewayRefund?: boolean;
+  /** Só muda o status se o pedido estiver em um destes; senão lança OrderStatusConflictError. */
+  onlyFrom?: OrderStatus[];
+  /** Não chama a Stripe (a própria Stripe avisou, ou a chamada já foi feita). */
+  skipGateway?: boolean;
 };
+
+export class OrderStatusConflictError extends Error {
+  constructor(readonly currentStatus: OrderStatus) {
+    super("O pedido mudou de status. Atualize a página e tente novamente.");
+  }
+}
 
 type StockLine = {
   productId: string;
@@ -73,6 +82,7 @@ export async function updateOrderStatus(input: StatusUpdateInput) {
     },
   });
   if (!order) throw new Error("Pedido não encontrado.");
+  if (input.onlyFrom && !input.onlyFrom.includes(order.status)) throw new OrderStatusConflictError(order.status);
 
   const allowed = ORDER_STATUS_TRANSITIONS[order.status as OrderStatus] ?? [];
   if (input.status !== order.status && !allowed.includes(input.status)) {
@@ -103,11 +113,44 @@ export async function updateOrderStatus(input: StatusUpdateInput) {
   if (input.trackingCode !== undefined) data.trackingCode = input.trackingCode?.trim() || null;
   if (input.trackingUrl !== undefined) data.trackingUrl = input.trackingUrl?.trim() || null;
 
+  const payment = await prisma.payment.findFirst({
+    where: { orderId: order.id },
+    orderBy: { createdAt: "desc" },
+  });
+  const changing = input.status !== order.status;
+
+  // O dinheiro volta antes de o pedido virar REFUNDED: se a Stripe recusar, nada muda na loja.
+  if (changing && input.status === "REFUNDED" && !input.skipGateway && payment?.status === "APPROVED") {
+    await refundAtGateway(order.id, payment);
+  }
+
   const updated = await prisma.$transaction(async (tx) => {
-    const saved = await tx.order.update({
-      where: { id: order.id },
+    // A condição no status evita que duas chamadas ao mesmo tempo devolvam o estoque duas vezes.
+    const { count } = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
       data: data as never,
     });
+    const saved = await tx.order.findUniqueOrThrow({ where: { id: order.id } });
+    if (count === 0) throw new OrderStatusConflictError(saved.status);
+
+    if (input.status === "REFUNDED") {
+      await tx.payment.updateMany({
+        where: { orderId: order.id, status: "APPROVED" },
+        data: { status: "REFUNDED" },
+      });
+    }
+
+    // Um pedido que nunca foi pago não gasta o cupom.
+    if (changing && input.status === "CANCELLED" && !order.paidAt) {
+      const usages = await tx.couponUsage.findMany({ where: { orderId: order.id } });
+      for (const usage of usages) {
+        await tx.couponUsage.delete({ where: { id: usage.id } });
+        await tx.coupon.updateMany({
+          where: { id: usage.couponId, usedCount: { gt: 0 } },
+          data: { usedCount: { decrement: 1 } },
+        });
+      }
+    }
 
     if (wasActive && becomingTerminal) {
       for (const item of expandStockLines(order.items)) {
@@ -142,11 +185,13 @@ export async function updateOrderStatus(input: StatusUpdateInput) {
   });
 
   await auditLog({
-    userId: input.actor.id,
+    // "stripe" e "track" não são usuários da loja, então o registro fica sem usuário.
+    userId: ["stripe", "track"].includes(input.actor.id) ? null : input.actor.id,
     action: "ORDER_STATUS_UPDATE",
     entityType: "Order",
     entityId: order.id,
     details: {
+      actor: input.actor.name ?? input.actor.id,
       from: order.status,
       to: input.status,
       cancelledReason: input.cancelledReason ?? undefined,
@@ -177,13 +222,18 @@ export async function updateOrderStatus(input: StatusUpdateInput) {
     });
   }
 
-  if (input.status === "REFUNDED" && appmaxEnabled() && !input.skipGatewayRefund) {
-    const payment = await prisma.payment.findFirst({ where: { orderId: order.id } });
-    if (payment?.gatewayOrderId) {
-      requestAppmaxRefund(Number(payment.gatewayOrderId), cents(Number(order.total))).catch((err) => {
-        console.error(`[appmax] Falha ao solicitar reembolso do pedido #${order.number}:`, err);
-      });
-    }
+  // Pedido cancelado antes do pagamento: fecha a página da Stripe que o cliente ainda possa ter aberta.
+  if (
+    changing &&
+    input.status === "CANCELLED" &&
+    !input.skipGateway &&
+    payment?.gateway === "STRIPE" &&
+    payment.status === "PENDING" &&
+    payment.gatewayOrderId
+  ) {
+    await expireStripeSession(payment.gatewayOrderId).catch((err) => {
+      console.error(`[stripe] Falha ao fechar a sessão do pedido #${order.number}:`, err);
+    });
   }
 
   if (input.status === "SHIPPED") {
@@ -209,6 +259,13 @@ export async function deleteOrder(input: DeleteOrderInput) {
     },
   });
   if (!order) throw new Error("Pedido não encontrado.");
+
+  const openPayment = await prisma.payment.findFirst({
+    where: { orderId: order.id, gateway: "STRIPE", status: "PENDING", gatewayOrderId: { not: null } },
+  });
+  if (openPayment?.gatewayOrderId && !(await expireStripeSession(openPayment.gatewayOrderId))) {
+    throw new Error("O cliente acabou de pagar este pedido. Atualize a página.");
+  }
 
   const stockReserved = !TERMINAL_ORDER_STATUSES.includes(order.status as OrderStatus);
 
@@ -354,14 +411,7 @@ export async function refundOrder(input: RefundOrderInput) {
     throw new Error("Pagamento não confirmado — reembolso indisponível.");
   }
 
-  if (appmaxEnabled() && payment.gatewayOrderId) {
-    try {
-      await requestAppmaxRefund(Number(payment.gatewayOrderId), cents(Number(order.total)));
-    } catch (err) {
-      console.error(`[appmax] Falha ao solicitar reembolso do pedido #${order.number}:`, err);
-      throw new Error("Falha ao solicitar reembolso junto ao gateway de pagamento.");
-    }
-  }
+  const gatewayRefundId = await refundAtGateway(order.id, payment);
 
   const updated = await updateOrderStatus({
     orderId: order.id,
@@ -369,10 +419,16 @@ export async function refundOrder(input: RefundOrderInput) {
     cancelledReason: input.reason,
     actor: input.actor,
     ip: input.ip,
-    skipGatewayRefund: true,
+    skipGateway: true,
+  }).catch(async (error) => {
+    // O aviso da Stripe pode chegar primeiro e já ter marcado o pedido como reembolsado.
+    if (error instanceof OrderStatusConflictError && error.currentStatus === "REFUNDED") {
+      return prisma.order.findUniqueOrThrow({ where: { id: order.id } });
+    }
+    throw error;
   });
 
-  await upsertRefundRecord(payment.id, order.id, order.total, input.reason);
+  await upsertRefundRecord(payment.id, order.id, order.total, input.reason, gatewayRefundId);
 
   if (order.status === "REFUND_REQUESTED") {
     await sendOrderStatusEmail(order.id, "refund-accepted");
@@ -382,7 +438,7 @@ export async function refundOrder(input: RefundOrderInput) {
   return updated;
 }
 
-async function upsertRefundRecord(paymentId: string, orderId: string, amount: unknown, reason?: string | null) {
+async function upsertRefundRecord(paymentId: string, orderId: string, amount: unknown, reason?: string | null, gatewayRefundId?: string | null) {
   const existing = await prisma.refund.findFirst({
     where: { orderId, status: "PENDING" },
     orderBy: { createdAt: "desc" },
@@ -390,18 +446,23 @@ async function upsertRefundRecord(paymentId: string, orderId: string, amount: un
   if (existing) {
     await prisma.refund.update({
       where: { id: existing.id },
-      data: { status: "COMPLETED", gatewayRefundId: existing.gatewayRefundId },
+      data: { status: "COMPLETED", gatewayRefundId: gatewayRefundId ?? existing.gatewayRefundId },
     });
     return;
   }
-  await prisma.refund.create({
-    data: {
+  // Id fixo por pedido: dois cliques ao mesmo tempo não criam dois registros.
+  await prisma.refund.upsert({
+    where: { id: `refund_${orderId}` },
+    create: {
+      id: `refund_${orderId}`,
       paymentId,
       orderId,
       amount: amount as never,
       reason: reason?.trim() || null,
       status: "COMPLETED",
+      gatewayRefundId: gatewayRefundId ?? null,
     },
+    update: {},
   });
 }
 
