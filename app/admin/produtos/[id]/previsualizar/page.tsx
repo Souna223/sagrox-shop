@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/breadcrumb";
 import { getDictionary } from "@/lib/i18n/server";
 import { I18nProvider } from "@/lib/i18n/provider";
+import { getSettings } from "@/lib/settings";
+import { getShippingMethods } from "@/lib/shipping-methods";
 
 export const metadata: Metadata = {
   title: "Pré-visualizar produto",
@@ -31,15 +33,31 @@ export default async function AdminProductPreviewPage({ params }: PageProps) {
   const { id } = await params;
   const t = await getDictionary();
 
-  const [product, relatedProducts] = await Promise.all([
+  const [product, relatedProducts, settings] = await Promise.all([
     getProductDetailById(id),
     prisma.product.findFirst({
       where: { id },
       select: { id: true, categoryId: true, tags: true, status: true },
     }),
+    getSettings(),
   ]);
 
   if (!product || !relatedProducts) notFound();
+
+  let deliveryEstimate: string | null = null;
+  if (settings.shippingEnabled) {
+    if (product.freeShipping) {
+      deliveryEstimate = String(settings.freeShippingDeliveryDays);
+    } else {
+      const methods = await getShippingMethods();
+      const activeDays = methods.filter((m) => m.active).map((m) => m.deliveryDays);
+      if (activeDays.length > 0) {
+        const min = Math.min(...activeDays);
+        const max = Math.max(...activeDays);
+        deliveryEstimate = min === max ? String(min) : `${min} a ${max}`;
+      }
+    }
+  }
 
   const related = relatedProducts
     ? await getRelatedProducts(relatedProducts.id, relatedProducts.categoryId, relatedProducts.tags, 4)
@@ -103,7 +121,7 @@ export default async function AdminProductPreviewPage({ params }: PageProps) {
             </BreadcrumbList>
           </Breadcrumb>
 
-          <ProductDetail product={product} />
+          <ProductDetail product={product} deliveryEstimate={deliveryEstimate} />
           <ProductDescriptionTabs product={product} />
 
           {related.length > 0 ? (

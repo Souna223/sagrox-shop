@@ -156,7 +156,7 @@ export function ShippingForm({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="freeShippingDays">Prazo da opção (dias)</Label>
+              <Label htmlFor="freeShippingDays">Prazo da opção (dias úteis)</Label>
               <Input
                 id="freeShippingDays"
                 type="number"
@@ -223,7 +223,7 @@ export function ShippingForm({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Prazo (dias)</Label>
+                  <Label>Prazo (dias úteis)</Label>
                   <Input
                     type="number"
                     min="1"

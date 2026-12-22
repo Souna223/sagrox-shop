@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCNPJ, isValidCPF } from "@/lib/br";
 
 export const settingsSchema = z.object({
   storeName: z.string().trim().min(1, "Informe o nome da loja.").max(80, "Nome muito longo."),
@@ -17,6 +18,16 @@ export const settingsSchema = z.object({
   facebook: z.string().trim().max(100, "URL do Facebook muito longa.").optional(),
   tiktok: z.string().trim().max(100, "Usuário do TikTok muito longo.").optional(),
   businessHours: z.string().trim().max(200, "Horário de funcionamento muito longo.").optional(),
+  sellerName: z.string().trim().max(120, "Nome muito longo.").optional(),
+  sellerDocument: z
+    .string()
+    .trim()
+    .refine((value) => {
+      const digits = value.replace(/\D/g, "");
+      if (!digits) return true;
+      return (digits.length === 11 && isValidCPF(digits)) || (digits.length === 14 && isValidCNPJ(digits));
+    }, "Informe um CPF ou CNPJ válido.")
+    .optional(),
   freeShippingThreshold: z.coerce.number().min(0, "Valor inválido.").default(0),
   freeShippingService: z.string().trim().max(80, "Nome muito longo.").default("Frete Grátis"),
   freeShippingDeliveryDays: z.coerce.number().int().min(1, "Prazo inválido.").default(5),
@@ -40,6 +51,8 @@ export const SETTING_KEYS: (keyof SettingsInput)[] = [
   "facebook",
   "tiktok",
   "businessHours",
+  "sellerName",
+  "sellerDocument",
   "freeShippingThreshold",
   "freeShippingService",
   "freeShippingDeliveryDays",

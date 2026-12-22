@@ -231,7 +231,7 @@ export function TrackOrderForm({ t }: { t: Dictionary }) {
                 <div className="text-sm font-medium">
                   {order.shippingService ?? order.paymentMethodLabel ?? "—"}
                   {order.shippingEstimateDays
-                    ? ` · ${order.shippingEstimateDays} dia${order.shippingEstimateDays > 1 ? "s" : ""} útil${order.shippingEstimateDays > 1 ? "eis" : ""}`
+                    ? ` · ${order.shippingEstimateDays} ${order.shippingEstimateDays === 1 ? "dia útil" : "dias úteis"}`
                     : ""}
                 </div>
               </div>

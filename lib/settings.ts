@@ -12,6 +12,8 @@ export type SiteSettings = {
   facebook: string;
   tiktok: string;
   businessHours: string;
+  sellerName: string;
+  sellerDocument: string;
   freeShippingThreshold: number;
   freeShippingService: string;
   freeShippingDeliveryDays: number;
@@ -33,6 +35,8 @@ const DEFAULTS: SiteSettings = {
   facebook: "",
   tiktok: "",
   businessHours: "",
+  sellerName: "",
+  sellerDocument: "",
   freeShippingThreshold: 0,
   freeShippingService: "Frete Grátis",
   freeShippingDeliveryDays: 5,

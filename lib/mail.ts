@@ -427,7 +427,10 @@ export function renderOrderStatusEmailHtml(
     if (order.shippingService) shippingRows.push({ label: "Forma de envio", value: `<strong>${escapeHtml(order.shippingService)}</strong>` });
     if (order.shippingEstimateDays) {
       const d = order.shippingEstimateDays;
-      shippingRows.push({ label: "Prazo estimado", value: `<strong>${d} dia${d > 1 ? "s" : ""} útil${d > 1 ? "eis" : ""}</strong>` });
+      shippingRows.push({
+        label: "Prazo estimado",
+        value: `<strong>${d} ${d === 1 ? "dia útil" : "dias úteis"}</strong>`,
+      });
     }
     if (order.trackingCode) shippingRows.push({ label: "Código de rastreio", value: `<strong>${escapeHtml(order.trackingCode)}</strong>` });
 

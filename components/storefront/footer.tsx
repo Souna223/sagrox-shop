@@ -7,6 +7,8 @@ import {
   Clock,
   Lock,
   ShieldCheck,
+  Building2,
+  FileText,
 } from "lucide-react";
 import {
   InstagramIcon,
@@ -17,11 +19,13 @@ import {
 import type { SiteSettings } from "@/lib/settings";
 import { getDictionary } from "@/lib/i18n/server";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
+import { formatCPForCNPJ } from "@/lib/format";
 
 export async function Footer({ settings }: { settings: SiteSettings }) {
   const year = new Date().getFullYear();
   const t = await getDictionary();
   const whatsappNumber = normalizeWhatsAppNumber(settings.whatsapp);
+  const sellerDocument = settings.sellerDocument.replace(/\D/g, "");
 
   return (
     <footer className="mt-auto border-t bg-muted/40">
@@ -71,6 +75,16 @@ export async function Footer({ settings }: { settings: SiteSettings }) {
           <div>
             <h3 className="mb-3 text-sm font-semibold">{t.footer.support}</h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
+              {settings.sellerName ? (
+                <li className="flex items-center gap-2">
+                  <Building2 className="size-4" /> {settings.sellerName}
+                </li>
+              ) : null}
+              {sellerDocument ? (
+                <li className="flex items-center gap-2">
+                  <FileText className="size-4" /> {formatCPForCNPJ(sellerDocument)}
+                </li>
+              ) : null}
               {whatsappNumber ? (
                 <li className="flex items-center gap-2">
                   <WhatsAppIcon className="size-4" />

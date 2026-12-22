@@ -140,6 +140,16 @@ export function SettingsForm({ initial }: SettingsFormProps) {
             <Label htmlFor="address">Endereço</Label>
             <Input id="address" value={str(values.address)} onChange={(e) => set("address", e.target.value)} />
           </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="sellerName">Nome do vendedor ou razão social</Label>
+              <Input id="sellerName" value={str(values.sellerName)} onChange={(e) => set("sellerName", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sellerDocument">CPF ou CNPJ</Label>
+              <Input id="sellerDocument" value={str(values.sellerDocument)} onChange={(e) => set("sellerDocument", e.target.value)} />
+            </div>
+          </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="instagram">Instagram</Label>

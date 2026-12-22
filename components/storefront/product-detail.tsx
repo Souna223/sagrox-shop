@@ -29,7 +29,13 @@ import { useI18n } from "@/lib/i18n/provider";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { trackClient } from "@/lib/client-tracking";
 
-export function ProductDetail({ product }: { product: ProductDetailData }) {
+export function ProductDetail({
+  product,
+  deliveryEstimate,
+}: {
+  product: ProductDetailData;
+  deliveryEstimate: string | null;
+}) {
   const router = useRouter();
   const { t } = useI18n();
   const [selectedImage, setSelectedImage] = useState(0);
@@ -222,6 +228,11 @@ export function ProductDetail({ product }: { product: ProductDetailData }) {
           <p className="mt-1 text-xs text-muted-foreground">
             <span className="font-medium text-emerald-600">{t.productDetail.pixAccepted}</span> {t.productDetail.orBoleto}
           </p>
+          {deliveryEstimate ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {fmt(t.productDetail.deliveryEstimate, { n: deliveryEstimate })}
+            </p>
+          ) : null}
         </div>
 
         {product.quantityPrices.length > 0 && !soldOut ? (

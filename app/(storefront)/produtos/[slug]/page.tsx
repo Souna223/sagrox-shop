@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/breadcrumb";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSessionUser } from "@/lib/api";
+import { getSettings } from "@/lib/settings";
+import { getShippingMethods } from "@/lib/shipping-methods";
 
 import Link from "next/link";
 
@@ -42,16 +44,32 @@ export default async function ProductPage({ params }: PageProps) {
   const t = await getDictionary();
   const sessionUser = await getSessionUser();
 
-  const [product, related] = await Promise.all([
+  const [product, related, settings] = await Promise.all([
     getProductDetail(slug),
     prisma.product.findFirst({
       where: { slug, status: "ACTIVE", visibility: "VISIBLE" },
       select: { id: true, categoryId: true, tags: true },
     }),
+    getSettings(),
   ]);
 
   if (!product) notFound();
   incrementProductView(slug);
+
+  let deliveryEstimate: string | null = null;
+  if (settings.shippingEnabled) {
+    if (product.freeShipping) {
+      deliveryEstimate = String(settings.freeShippingDeliveryDays);
+    } else {
+      const methods = await getShippingMethods();
+      const activeDays = methods.filter((m) => m.active).map((m) => m.deliveryDays);
+      if (activeDays.length > 0) {
+        const min = Math.min(...activeDays);
+        const max = Math.max(...activeDays);
+        deliveryEstimate = min === max ? String(min) : `${min} a ${max}`;
+      }
+    }
+  }
 
   const relatedProducts = related
     ? await getRelatedProducts(related.id, related.categoryId, related.tags, 4)
@@ -85,7 +103,7 @@ export default async function ProductPage({ params }: PageProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <ProductDetail product={product} />
+      <ProductDetail product={product} deliveryEstimate={deliveryEstimate} />
       <ProductDescriptionTabs product={product} />
 
       <div id="review-form" className="mt-12 scroll-mt-24 rounded-xl border p-6">

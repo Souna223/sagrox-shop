@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Mail, Phone, MapPin, Clock, MessageCircle } from "lucide-react";
+import { Mail, Phone, MapPin, Clock, MessageCircle, Building2, FileText } from "lucide-react";
 import { PageHeader } from "@/components/storefront/page-header";
 import { ContactForm } from "@/components/storefront/contact-form";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSettings } from "@/lib/settings";
 import { normalizeWhatsAppNumber } from "@/lib/whatsapp";
+import { formatCPForCNPJ } from "@/lib/format";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getDictionary();
@@ -19,8 +20,15 @@ export default async function ContactPage() {
   const settings = await getSettings();
 
   const whatsappNumber = normalizeWhatsAppNumber(settings.whatsapp);
+  const sellerDocument = settings.sellerDocument.replace(/\D/g, "");
 
   const channels = [
+    ...(settings.sellerName
+      ? [{ icon: Building2, label: "Nome do vendedor ou razão social", value: settings.sellerName, href: undefined as string | undefined }]
+      : []),
+    ...(sellerDocument
+      ? [{ icon: FileText, label: "CPF ou CNPJ", value: formatCPForCNPJ(sellerDocument), href: undefined as string | undefined }]
+      : []),
     ...(settings.email
       ? [{ icon: Mail, label: "E-mail", value: settings.email, href: `mailto:${settings.email}` }]
       : []),
