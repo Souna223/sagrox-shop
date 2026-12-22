@@ -15,9 +15,9 @@ type PageProps = {
 
 const RANGES: Record<string, number> = { "1": 1, "7": 7, "30": 30, "90": 90 };
 
-export type TrafficChannel = "paid" | "organic" | "social" | "referral" | "direct";
+type TrafficChannel = "paid" | "organic" | "social" | "referral" | "direct";
 
-export function classifyTraffic(input: {
+function classifyTraffic(input: {
   utmSource?: string | null;
   utmMedium?: string | null;
   referrer?: string | null;

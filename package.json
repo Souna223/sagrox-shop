@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "build:prod": "prisma generate && next build",
+    "build": "next build --webpack",
+    "build:prod": "prisma generate && next build --webpack",
     "start": "node server.js",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
