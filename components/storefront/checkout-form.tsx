@@ -126,6 +126,13 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
     return () => window.removeEventListener("storage", onStorage);
   }, [step]);
 
+  const previousStepRef = useRef(step);
+  useEffect(() => {
+    if (previousStepRef.current === step) return;
+    previousStepRef.current = step;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [step]);
+
   const [email, setEmail] = useState(user?.email ?? "");
   const [name, setName] = useState(user?.name ?? "");
   const [cpf, setCpf] = useState("");
@@ -528,7 +535,7 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
                     <ArrowLeft className="mr-1 size-4" /> {t.checkout.back}
                   </Button>
                 </div>
-  
+
                 <div>
                   <label htmlFor="checkout-zip" className="mb-1.5 block text-sm font-medium">
                     {t.checkout.zip}
@@ -554,7 +561,7 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
                     </Button>
                   </div>
                 </div>
-  
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
                     <label htmlFor="checkout-street" className="mb-1.5 block text-sm font-medium">
@@ -630,7 +637,7 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
                     />
                   </div>
                 </div>
-  
+
                 <div>
                   <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                     <Truck className="size-4 text-primary" /> {t.checkout.deliveryOptions}
@@ -682,7 +689,7 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
                     </div>
                   )}
                 </div>
-  
+
                 <div className="flex justify-end">
                   <Button
                     className="h-12 w-full sm:w-auto"
