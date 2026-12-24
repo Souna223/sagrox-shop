@@ -66,9 +66,9 @@ export async function POST(request: Request) {
       fbc: getCookie(request.headers.get("cookie"), "_fbc"),
     });
 
-    let url: string;
+    let session;
     try {
-      url = await createStripeSession(order.orderId);
+      session = await createStripeSession(order.orderId);
     } catch (error) {
       console.error(`[stripe] Falha ao criar o pagamento do pedido #${order.orderNumber}:`, error);
       await cancelUnpaidOrder(order.orderId, "Falha ao abrir a página de pagamento.", "FAILED", getClientIp(request));
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return ok({ orderId: order.orderId, url });
+    return ok({ orderId: order.orderId, ...session });
   } catch (error) {
     return handleError(error);
   }

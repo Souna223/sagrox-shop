@@ -71,12 +71,17 @@ ADMIN_PASSWORD="uma-senha-forte"
 > As variáveis de integração (Google, Stripe, Cloudinary, SMTP, analytics, OpenAI)
 > entram aqui também, quando você tiver as chaves.
 
-**Stripe (pagamentos)**: o cliente paga com Pix ou cartão na página da Stripe.
+**Stripe (pagamentos)**: o cliente paga com Pix ou cartão dentro do `/checkout`, com o Payment Element.
 
 ```env
-STRIPE_SECRET_KEY="sk_live_..."      # Stripe → Desenvolvedores → Chaves de API
-STRIPE_WEBHOOK_SECRET="whsec_..."    # criado junto com o webhook abaixo
+STRIPE_SECRET_KEY="sk_live_..."         # Stripe → Desenvolvedores → Chaves de API
+STRIPE_PUBLISHABLE_KEY="pk_live_..."    # mesma página (Chaves publicáveis), mesmo modo da secret
+STRIPE_WEBHOOK_SECRET="whsec_..."       # criado junto com o webhook abaixo
 ```
+
+A chave publicável (`pk_live_...` em produção, `pk_test_...` em testes) é lida em runtime
+pelo servidor e precisa ter o mesmo modo da `STRIPE_SECRET_KEY`. Sem ela, o checkout
+continua funcionando, mas redireciona o cliente para a página hospedada da Stripe.
 
 No painel da Stripe, em modo de produção:
 

@@ -2,7 +2,7 @@ import Stripe from "stripe";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL } from "@/lib/constants";
 import { OrderStatusConflictError, updateOrderStatus } from "@/lib/admin-orders";
-import { expireStripeSession, getStripe, toCents } from "@/lib/stripe";
+import { expireStripeSession, getStripe, getStripePublishableKey, toCents } from "@/lib/stripe";
 import { sendOrderStatusEmail } from "@/lib/mail";
 import { recordEvent } from "@/lib/tracking";
 import type { OrderStatus, PaymentMethod, PaymentStatus } from "@/generated/prisma/enums";
@@ -19,8 +19,12 @@ function publicImage(url: string | null): string[] | undefined {
   return absolute.startsWith("https://") ? [encodeURI(decodeURI(absolute))] : undefined;
 }
 
-/** Cria a página de pagamento da Stripe para um pedido já salvo e devolve a URL. */
-export async function createStripeSession(orderId: string): Promise<string> {
+export type StripeSessionResult =
+  | { url: string }
+  | { clientSecret: string; publishableKey: string };
+
+/** Cria a sessão da Stripe para um pedido já salvo: Payment Element ou página hospedada. */
+export async function createStripeSession(orderId: string): Promise<StripeSessionResult> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     select: {
@@ -79,6 +83,10 @@ export async function createStripeSession(orderId: string): Promise<string> {
     discounts = [{ coupon: coupon.id }];
   }
 
+  const publishableKey = getStripePublishableKey();
+  const elementsMode = publishableKey !== null;
+  const keySuffix = elementsMode ? "_elements" : "";
+
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     locale: "pt-BR",
@@ -90,21 +98,35 @@ export async function createStripeSession(orderId: string): Promise<string> {
     line_items: lineItems,
     discounts,
     expires_at: Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60,
-    success_url: `${SITE_URL}/checkout/sucesso?order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${SITE_URL}/checkout?cancelado=1`,
+    ...(elementsMode
+      ? {
+          ui_mode: "elements" as const,
+          return_url: `${SITE_URL}/checkout/sucesso?order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
+        }
+      : {
+          success_url: `${SITE_URL}/checkout/sucesso?order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${SITE_URL}/checkout?cancelado=1`,
+        }),
   };
 
   const session = await stripe.checkout.sessions
-    .create({ ...params, payment_method_options: PIX_OPTIONS }, { idempotencyKey: `session_${order.id}` })
+    .create(
+      { ...params, payment_method_options: PIX_OPTIONS },
+      { idempotencyKey: `session${keySuffix}_${order.id}` },
+    )
     .catch((error) => {
       // Enquanto o Pix não estiver ativo na conta, a Stripe pode recusar a opção: segue só com cartão.
       if (!(error instanceof Stripe.errors.StripeInvalidRequestError) || !error.param?.startsWith("payment_method_options")) {
         throw error;
       }
-      return stripe.checkout.sessions.create(params, { idempotencyKey: `session_nopix_${order.id}` });
+      return stripe.checkout.sessions.create(params, { idempotencyKey: `session_nopix${keySuffix}_${order.id}` });
     });
 
-  if (session.amount_total !== totalCents || session.currency !== "brl" || !session.url) {
+  if (
+    session.amount_total !== totalCents ||
+    session.currency !== "brl" ||
+    (elementsMode ? !session.client_secret : !session.url)
+  ) {
     await expireStripeSession(session.id).catch(() => false);
     throw new Error(
       `Sessão ${session.id} não confere com o pedido #${order.number}: ${session.amount_total} x ${totalCents}.`,
@@ -116,7 +138,10 @@ export async function createStripeSession(orderId: string): Promise<string> {
     data: { gateway: "STRIPE", gatewayOrderId: session.id, status: "PENDING" },
   });
 
-  return session.url;
+  if (elementsMode && publishableKey && session.client_secret) {
+    return { clientSecret: session.client_secret, publishableKey };
+  }
+  return { url: session.url! };
 }
 
 /** Cancela um pedido que ainda não foi pago e devolve o estoque. Pode ser chamado mais de uma vez. */
