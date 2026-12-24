@@ -70,7 +70,7 @@ function formatDate(date: Date | string): string {
   return new Date(date).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 }
 
-const BRAND = "#c81e2e";
+const BRAND = "#af1865";
 const INK = "#1f2933";
 const MUTED = "#6e7a8a";
 const BORDER = "#e4e7ec";
