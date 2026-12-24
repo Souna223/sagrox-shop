@@ -195,10 +195,6 @@ export function SettingsForm({ initial }: SettingsFormProps) {
               </label>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="appmaxPublicKey">Chave pública Appmax</Label>
-            <Input id="appmaxPublicKey" value={str(values.appmaxPublicKey)} onChange={(e) => set("appmaxPublicKey", e.target.value)} placeholder="pk_..." />
-          </div>
         </CardContent>
       </Card>
 

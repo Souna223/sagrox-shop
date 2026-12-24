@@ -71,7 +71,6 @@ export default async function ReturnsPage() {
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
               <li><strong className="text-foreground">Cartão de crédito:</strong> até 2 faturas, conforme o ciclo da operadora.</li>
               <li><strong className="text-foreground">Pix:</strong> até 5 dias úteis após a confirmação da devolução.</li>
-              <li><strong className="text-foreground">Boleto bancário:</strong> até 7 dias úteis, via depósito ou transferência.</li>
             </ul>
           </div>
 

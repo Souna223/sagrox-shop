@@ -321,8 +321,6 @@ export type CreateOrderInput = {
   shippingService: string;
   shippingEstimateDays?: number | null;
   couponCode?: string | null;
-  paymentMethod: "PIX" | "CREDIT_CARD" | "BOLETO";
-  installments?: number | null;
   sessionId?: string | null;
   ip?: string | null;
   utmSource?: string | null;
@@ -341,7 +339,6 @@ export type CreatedOrderResult = {
   shippingFee: number;
   discount: number;
   subtotal: number;
-  paymentMethod: string | null;
   status: string;
   paymentStatus: string;
 };
@@ -378,8 +375,6 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
         discount,
         shippingFee,
         total,
-        paymentMethod: input.paymentMethod,
-        installments: input.installments ?? null,
         billingAddress: input.billingAddress ?? input.shippingAddress,
         shippingAddress: input.shippingAddress,
         shippingService: shippingOption.service,
@@ -413,11 +408,9 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
         },
         payments: {
           create: {
-            gateway: "APPMax",
-            method: input.paymentMethod,
+            gateway: "STRIPE",
             status: "PENDING",
             amount: total,
-            installments: input.installments ?? null,
           },
         },
       },
@@ -501,7 +494,6 @@ export async function createOrder(input: CreateOrderInput): Promise<CreatedOrder
     shippingFee,
     discount,
     subtotal,
-    paymentMethod: input.paymentMethod,
     status: "AWAITING_PAYMENT",
     paymentStatus: "PENDING",
   };

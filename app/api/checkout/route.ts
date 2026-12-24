@@ -1,11 +1,8 @@
 import { checkoutSchema } from "@/lib/validators";
 import { ok, fail, handleError, parseJson, rateLimit, getClientIp, getSessionUser } from "@/lib/api";
-import { isValidCPF } from "@/lib/br";
 import { createOrder } from "@/lib/checkout";
-import { processOrderPayment, cancelOrderOnPaymentFailure } from "@/lib/appmax-checkout";
-import { appmaxEnabled, appmaxReady } from "@/lib/appmax";
-import { recordEvent } from "@/lib/tracking";
-import { sendOrderStatusEmail } from "@/lib/mail";
+import { stripeConfigured } from "@/lib/stripe";
+import { cancelUnpaidOrder, createStripeSession, releasePreviousOrder } from "@/lib/stripe-checkout";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 
@@ -31,7 +28,18 @@ export async function POST(request: Request) {
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Dados inválidos.");
 
     const data = parsed.data;
+    if (!stripeConfigured()) {
+      console.error("[stripe] STRIPE_SECRET_KEY não configurada: checkout indisponível.");
+      return fail("O checkout está indisponível no momento. Tente novamente em instantes.", 503);
+    }
+
     const user = await getSessionUser();
+
+    if (data.previousOrderId) {
+      await releasePreviousOrder(data.previousOrderId, getClientIp(request)).catch((error) => {
+        console.error("[stripe] Falha ao liberar o pedido anterior:", error);
+      });
+    }
 
     const shippingAddress = data.shippingAddress as unknown as Prisma.InputJsonValue;
     const billingAddress = (data.billingAddress ?? data.shippingAddress) as unknown as Prisma.InputJsonValue;
@@ -47,8 +55,6 @@ export async function POST(request: Request) {
       billingAddress,
       shippingService: data.shippingService,
       couponCode: data.couponCode,
-      paymentMethod: data.paymentMethod,
-      installments: data.installments,
       sessionId: data.sessionId,
       ip: getClientIp(request),
       utmSource: data.utmSource,
@@ -60,55 +66,14 @@ export async function POST(request: Request) {
       fbc: getCookie(request.headers.get("cookie"), "_fbc"),
     });
 
-    recordEvent({
-      eventType: "PURCHASE",
-      eventName: "checkout",
-      sessionId: data.sessionId ?? null,
-      userId: user?.id ?? null,
-      orderId: String(order.orderId),
-      value: order.total,
-      metadata: { paymentMethod: data.paymentMethod },
-    });
-
-    if (appmaxEnabled() && !(await appmaxReady())) {
-      await cancelOrderOnPaymentFailure(
-        order.orderId,
-        "Gateway de pagamento ainda não configurado. Tente novamente mais tarde.",
-        getClientIp(request),
-      );
-      return fail("O checkout está indisponível no momento. Tente novamente em instantes.", 503);
+    let url: string;
+    try {
+      url = await createStripeSession(order.orderId);
+    } catch (error) {
+      console.error(`[stripe] Falha ao criar o pagamento do pedido #${order.orderNumber}:`, error);
+      await cancelUnpaidOrder(order.orderId, "Falha ao abrir a página de pagamento.", "FAILED", getClientIp(request));
+      return fail("Não foi possível abrir o pagamento. Tente novamente em instantes.", 502);
     }
-
-    if (appmaxEnabled()) {
-      const cpf = (data.cpf ?? "").replace(/\D/g, "");
-      if (!isValidCPF(cpf)) {
-        await cancelOrderOnPaymentFailure(order.orderId, "CPF inválido.", getClientIp(request));
-        return fail("Informe um CPF válido para realizar o pagamento.", 422);
-      }
-
-      try {
-        await processOrderPayment({
-          orderId: order.orderId,
-          paymentMethod: data.paymentMethod,
-          installments: data.installments,
-          cpf,
-          phone: data.phone ?? null,
-          ip: getClientIp(request),
-          utmSource: data.utmSource,
-          utmMedium: data.utmMedium,
-          utmCampaign: data.utmCampaign,
-          utmTerm: data.utmTerm,
-          utmContent: data.utmContent,
-          card: data.card,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Falha ao processar o pagamento.";
-        await cancelOrderOnPaymentFailure(order.orderId, message, getClientIp(request));
-        return fail(message, 502);
-      }
-    }
-
-    await sendOrderStatusEmail(order.orderId, "created");
 
     if (user) {
       const addressCount = await prisma.address.count({ where: { userId: user.id } });
@@ -133,7 +98,7 @@ export async function POST(request: Request) {
       }
     }
 
-    return ok(order);
+    return ok({ orderId: order.orderId, url });
   } catch (error) {
     return handleError(error);
   }

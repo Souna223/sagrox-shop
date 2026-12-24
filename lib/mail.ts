@@ -530,7 +530,6 @@ export function renderOrderStatusEmailHtml(
           ${renderCard("Prazos de reembolso", [
             { label: "Cartão de crédito", value: "Até 2 faturas" },
             { label: "Pix", value: "Até 5 dias úteis" },
-            { label: "Boleto", value: "Até 7 dias úteis" },
           ])}
           <p style="margin:0;font-size:14px;color:#3e4c59">Se preferir, você pode usar o valor para fazer um novo pedido. Será um prazer atendê-lo novamente!</p>`,
         cta: { label: "Fazer novo pedido", href: SITE_URL },
@@ -547,7 +546,6 @@ export function renderOrderStatusEmailHtml(
           ${renderCard("Prazos de reembolso", [
             { label: "Cartão de crédito", value: "Até 2 faturas" },
             { label: "Pix", value: "Até 5 dias úteis" },
-            { label: "Boleto", value: "Até 7 dias úteis" },
           ])}
           <p style="margin:0;font-size:14px;color:#3e4c59">Você receberá uma confirmação assim que o reembolso for concluído na instituição financeira.</p>`,
         cta: { label: "Acompanhar pedido", href: orderUrl },

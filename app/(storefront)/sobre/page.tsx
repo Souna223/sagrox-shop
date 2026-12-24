@@ -35,7 +35,7 @@ export default async function AboutPage() {
 
   const benefits = [
     { icon: ShieldCheck, text: "Compra 100% segura" },
-    { icon: CreditCard, text: "Pagamento em até 12x" },
+    { icon: CreditCard, text: "Cartão de crédito aceito" },
     { icon: Zap, text: "Pix aceito" },
     { icon: Truck, text: "Entrega para todo o Brasil" },
     { icon: Headset, text: "Atendimento próximo" },

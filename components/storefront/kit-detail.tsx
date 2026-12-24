@@ -109,12 +109,6 @@ export function KitDetail({ kit }: { kit: ResolvedKit }) {
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {fmt(t.productDetail.installmentNoInterest, {
-              x: info.installment,
-              y: formatBRL(info.installmentValue),
-            })}
-          </p>
         </div>
 
         <div className="mt-6">

@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useRef } from "react";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
-import { PixBox } from "@/components/storefront/pix-box";
+import { useRouter } from "next/navigation";
 import { fireClientAdEvent } from "@/lib/client-ads";
+import { LAST_ORDER_KEY } from "@/lib/constants";
+import { useCartStore } from "@/lib/store/cart-store";
 
 type StatusData = {
   orderStatus: string;
@@ -12,10 +14,6 @@ type StatusData = {
   paymentStatusLabel: string;
   paymentMethod: string | null;
   paymentMethodLabel: string | null;
-  pixQrCode: string | null;
-  pixCode: string | null;
-  boletoUrl: string | null;
-  boletoBarcode: string | null;
   total?: number;
   contentIds?: string[] | null;
   contents?: { id: string; quantity?: number; price?: number }[] | null;
@@ -33,6 +31,8 @@ type Props = {
 
 export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
   const [data, setData] = useState<StatusData>(initial);
+  const router = useRouter();
+  const clearCart = useCartStore((s) => s.clear);
   const pollCount = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -52,6 +52,7 @@ export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
         setData(json);
         if (TERMINAL_STATUSES.has(json.paymentStatus)) {
           if (timerRef.current) clearInterval(timerRef.current);
+          router.refresh();
         }
       } catch {
         // retry on next interval
@@ -61,13 +62,21 @@ export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [orderId, initial.paymentStatus]);
+  }, [orderId, initial.paymentStatus, router]);
 
   const isApproved = data.paymentStatus === "APPROVED";
   const isFailed =
     data.paymentStatus === "CANCELLED" || data.paymentStatus === "REFUNDED" || data.paymentStatus === "FAILED";
   const isPending = data.paymentStatus === "PENDING";
   const isProcessing = data.paymentStatus === "PROCESSING";
+
+  // Esvazia o carrinho só depois do pagamento, e só o carrinho deste pedido.
+  useEffect(() => {
+    if (isApproved && localStorage.getItem(LAST_ORDER_KEY) === orderId) {
+      localStorage.removeItem(LAST_ORDER_KEY);
+      clearCart();
+    }
+  }, [isApproved, orderId, clearCart]);
 
   const purchaseFiredRef = useRef(false);
   useEffect(() => {
@@ -99,7 +108,7 @@ export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
       {isPending && (
         <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
           <Loader2 className="size-4 animate-spin" />
-          Aguardando pagamento...
+          Aguardando a confirmação do pagamento...
         </div>
       )}
       {isProcessing && (
@@ -107,27 +116,6 @@ export function OrderStatusPoller({ orderId, orderNumber, initial }: Props) {
           <Loader2 className="size-4 animate-spin" />
           Processando pagamento...
         </div>
-      )}
-
-      {/* Pix QR code (shown when available, updates when payment is approved) */}
-      {data.paymentMethod === "PIX" && (
-        <div className="space-y-3">
-          {!isApproved && (
-            <PixBox qrCode={data.pixQrCode} code={data.pixCode} />
-          )}
-        </div>
-      )}
-
-      {/* Boleto link */}
-      {data.paymentMethod === "BOLETO" && data.boletoUrl && !isApproved && (
-        <a
-          href={data.boletoUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
-        >
-          📄 Baixar boleto
-        </a>
       )}
 
       {/* Status text */}

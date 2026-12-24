@@ -1,34 +1,19 @@
-import { MIN_INSTALLMENT_VALUE } from "@/lib/constants";
-
 export type PriceInfo = {
   price: number;
   compareAtPrice?: number | null;
   discountPercent: number;
   hasDiscount: boolean;
-  installment: number;
-  installmentValue: number;
-  maxInstallments: number;
 };
-
-export function getMaxInstallments(price: number): number {
-  const max = Math.floor(price / MIN_INSTALLMENT_VALUE);
-  return Math.min(Math.max(max, 1), 12);
-}
 
 export function calcPriceInfo(price: number, compareAtPrice?: number | null): PriceInfo {
   const hasDiscount = !!compareAtPrice && compareAtPrice > price && price > 0;
   const discountPercent = hasDiscount ? Math.round(((compareAtPrice! - price) / compareAtPrice!) * 100) : 0;
-  const maxInstallments = getMaxInstallments(price);
-  const installmentValue = maxInstallments > 0 ? price / maxInstallments : price;
 
   return {
     price,
     compareAtPrice: compareAtPrice ?? null,
     discountPercent,
     hasDiscount,
-    installment: maxInstallments,
-    installmentValue,
-    maxInstallments,
   };
 }
 

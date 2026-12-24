@@ -32,7 +32,6 @@ export const settingsSchema = z.object({
   freeShippingService: z.string().trim().max(80, "Nome muito longo.").default("Frete Grátis"),
   freeShippingDeliveryDays: z.coerce.number().int().min(1, "Prazo inválido.").default(5),
   shippingEnabled: z.boolean().default(true),
-  appmaxPublicKey: z.string().trim().max(300, "Chave muito longa.").optional(),
   announcement: z.string().trim().max(300, "Anúncio muito longo.").optional(),
   theme: z.enum(["light", "dark"]).default("light"),
 });
@@ -57,7 +56,6 @@ export const SETTING_KEYS: (keyof SettingsInput)[] = [
   "freeShippingService",
   "freeShippingDeliveryDays",
   "shippingEnabled",
-  "appmaxPublicKey",
   "announcement",
   "theme",
 ];

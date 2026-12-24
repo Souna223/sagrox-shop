@@ -16,12 +16,12 @@ const faqs: { question: string; answer: string }[] = [
   {
     question: "Quais formas de pagamento vocês aceitam?",
     answer:
-      "Aceitamos Pix, cartão de crédito (em até 12x) e boleto bancário, com pagamento processado pela Appmax — uma plataforma segura e homologada.",
+      "Aceitamos Pix e cartão de crédito, com pagamento à vista processado pela Stripe.",
   },
   {
     question: "O pagamento é seguro?",
     answer:
-      "Sim. Todo o processamento de pagamento é feito por uma plataforma certificada (PCI-DSS), com criptografia de ponta a ponta. Seus dados de cartão nunca ficam armazenados nos nossos servidores.",
+      "Sim. O pagamento é feito na página segura da Stripe. Os dados do seu cartão são digitados lá e não passam pelos nossos servidores.",
   },
   {
     question: "Qual o prazo de entrega?",
@@ -46,7 +46,7 @@ const faqs: { question: string; answer: string }[] = [
   {
     question: "Em quanto tempo recebo meu reembolso?",
     answer:
-      "O reembolso é feito na mesma forma de pagamento da compra. Prazos típicos: cartão de crédito em até 2 faturas, Pix em até 5 dias úteis e boleto em até 7 dias úteis.",
+      "O reembolso é feito na mesma forma de pagamento da compra. Prazos típicos: cartão de crédito em até 2 faturas e Pix em até 5 dias úteis.",
   },
   {
     question: "Como cancelar um pedido?",

@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -14,25 +13,14 @@ import {
   ShoppingBag,
   Ticket,
   X,
-  CreditCard,
-  QrCode,
-  Barcode,
   Truck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { LAST_ORDER_KEY } from "@/lib/constants";
 import { useCartStore, getCartItemSubtotal, getCartItemUnitPrice } from "@/lib/store/cart-store";
 import { formatBRL, formatCPF } from "@/lib/format";
-import { getMaxInstallments } from "@/lib/prices";
 import { toast } from "sonner";
-import { PixIcon, BoletoIcon } from "@/components/icons";
 import { useI18n } from "@/lib/i18n/provider";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { trackClient, getAttribution } from "@/lib/client-tracking";
@@ -55,21 +43,14 @@ type CartItem = ReturnType<typeof useCartStore.getState>["items"][number];
 
 type CheckoutFormProps = {
   user: CheckoutUser | null;
+  cancelled?: boolean;
 };
 
 type Step = "identification" | "delivery" | "payment";
 
-const PAYMENT_METHODS = [
-  { id: "PIX", labelKey: "pix", subKey: "pixSub", icon: QrCode },
-  { id: "CREDIT_CARD", labelKey: "creditCard", subKey: "creditCardSub", icon: CreditCard },
-  { id: "BOLETO", labelKey: "boleto", subKey: "boletoSub", icon: Barcode },
-] as const;
-
-export function CheckoutForm({ user }: CheckoutFormProps) {
-  const router = useRouter();
+export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
   const { t } = useI18n();
   const items = useCartStore((s) => s.items);
-  const clear = useCartStore((s) => s.clear);
 
   const [step, setStep] = useState<Step>("identification");
   const itemsRef = useRef(items);
@@ -102,12 +83,6 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
   const [loadingShipping, setLoadingShipping] = useState(false);
   const [shippingCode, setShippingCode] = useState<string | null>(null);
 
-  const [paymentMethod, setPaymentMethod] = useState<"PIX" | "CREDIT_CARD" | "BOLETO">("PIX");
-  const [installments, setInstallments] = useState(1);
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardName, setCardName] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvv, setCardCvv] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<{
     code: string;
@@ -118,6 +93,7 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState(cancelled);
 
   const subtotal = items.reduce((sum, i) => sum + getCartItemSubtotal(i), 0);
   const selectedShipping = shippingOptions.find((o) => o.code === shippingCode) ?? null;
@@ -129,8 +105,6 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
       : 0;
   const discount = appliedCoupon?.discount ?? 0;
   const total = Math.max(0, subtotal - discount + shippingFee);
-  const maxInstallments = getMaxInstallments(total);
-  const cardInstallments = Math.min(installments, maxInstallments);
 
   const cpfDigits = cpf.replace(/\D/g, "");
   const cpfValid = isValidCPF(cpfDigits);
@@ -152,6 +126,17 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
       });
     }
   }, [step, items]);
+
+  // Ao voltar da Stripe pelo botão do navegador, a página pode reaparecer congelada no "Processando".
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setSubmitting(false);
+      setNotice(true);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   const lookupCep = async () => {
     const digits = zip.replace(/\D/g, "");
@@ -237,32 +222,10 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
   };
 
   const placeOrder = async () => {
-    if (paymentMethod === "CREDIT_CARD") {
-      const digits = cardNumber.replace(/\D/g, "");
-      const expParts = cardExpiry.split("/");
-      if (digits.length < 12) {
-        setError(t.checkout.cardNumberError);
-        return;
-      }
-      if (cardName.trim().length < 3) {
-        setError(t.checkout.cardNameError);
-        return;
-      }
-      if (expParts.length !== 2 || expParts[0].length !== 2 || expParts[1].length !== 2) {
-        setError(t.checkout.cardExpiryError);
-        return;
-      }
-      if (!/^\d{3,4}$/.test(cardCvv)) {
-        setError(t.checkout.cardCvvError);
-        return;
-      }
-    }
-
     setSubmitting(true);
     setError(null);
     try {
       const qs = new URLSearchParams(window.location.search);
-      const expParts = cardExpiry.split("/");
       const { utm } = getAttribution(qs);
       const payload = {
         email: email.trim().toLowerCase(),
@@ -286,18 +249,7 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
         },
         shippingService: shippingCode ?? undefined,
         couponCode: appliedCoupon?.code,
-        paymentMethod,
-        installments: paymentMethod === "CREDIT_CARD" ? cardInstallments : undefined,
-        card:
-          paymentMethod === "CREDIT_CARD"
-            ? {
-                number: cardNumber.replace(/\D/g, ""),
-                holderName: cardName.trim(),
-                expirationMonth: expParts[0] ?? "",
-                expirationYear: expParts[1] ? `20${expParts[1]}` : "",
-                cvv: cardCvv,
-              }
-            : undefined,
+        previousOrderId: localStorage.getItem(LAST_ORDER_KEY) ?? undefined,
         sessionId: localStorage.getItem("wbsite.session-id") ?? undefined,
         utmSource: utm.utm_source ?? undefined,
         utmMedium: utm.utm_medium ?? undefined,
@@ -318,8 +270,9 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
         return;
       }
 
-      clear();
-      router.push(`/checkout/sucesso?order=${encodeURIComponent(json.data.orderId)}`);
+      // O carrinho só é esvaziado depois do pagamento, porque o cliente pode voltar da Stripe.
+      localStorage.setItem(LAST_ORDER_KEY, json.data.orderId);
+      window.location.assign(json.data.url);
     } catch {
       setError(t.checkout.connectionError);
       setSubmitting(false);
@@ -389,6 +342,15 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
             <div className="mb-4 flex items-start justify-between rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive">
               <span>{error}</span>
               <button type="button" onClick={() => setError(null)} aria-label={t.checkout.close}>
+                <X className="size-4" />
+              </button>
+            </div>
+          ) : null}
+
+          {notice ? (
+            <div className="mb-4 flex items-start justify-between rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
+              <span>{t.checkout.paymentCancelled}</span>
+              <button type="button" onClick={() => setNotice(false)} aria-label={t.checkout.close}>
                 <X className="size-4" />
               </button>
             </div>
@@ -569,131 +531,10 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
                 </Button>
               </div>
 
-              <div className="space-y-2">
-                {PAYMENT_METHODS.map((m) => (
-                  <label
-                    key={m.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors ${
-                      paymentMethod === m.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="payment"
-                      className="sr-only"
-                      checked={paymentMethod === m.id}
-                      onChange={() => setPaymentMethod(m.id)}
-                    />
-                    <m.icon className="size-5 text-primary" />
-                    <span className="flex-1">
-                      <span className="block text-sm font-medium">{t.checkout[m.labelKey]}</span>
-                      <span className="block text-xs text-muted-foreground">{t.checkout[m.subKey]}</span>
-                    </span>
-                    <span
-                      className={`flex size-4 items-center justify-center rounded-full border ${
-                        paymentMethod === m.id ? "border-primary" : "border-input"
-                      }`}
-                    >
-                      {paymentMethod === m.id ? <span className="size-2 rounded-full bg-primary" /> : null}
-                    </span>
-                  </label>
-                ))}
+              <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-4 text-sm">
+                <Lock className="size-5 shrink-0 text-primary" />
+                <p className="text-muted-foreground">{t.checkout.payOnStripe}</p>
               </div>
-
-              {paymentMethod === "CREDIT_CARD" ? (
-                <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <label className="mb-1.5 block text-sm font-medium">{t.checkout.cardNumber}</label>
-                    <Input
-                      value={cardNumber}
-                      onChange={(e) =>
-                        setCardNumber(
-                          e.target.value.replace(/\D/g, "").slice(0, 19),
-                        )
-                      }
-                      inputMode="numeric"
-                      placeholder="0000 0000 0000 0000"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="mb-1.5 block text-sm font-medium">{t.checkout.cardName}</label>
-                    <Input value={cardName} onChange={(e) => setCardName(e.target.value.toUpperCase())} placeholder={t.checkout.cardNamePlaceholder} />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium">{t.checkout.expiry}</label>
-                    <Input
-                      value={cardExpiry}
-                      onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
-                        setCardExpiry(digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits);
-                      }}
-                      inputMode="numeric"
-                      placeholder="MM/AA"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium">{t.checkout.cvv}</label>
-                    <Input
-                      value={cardCvv}
-                      onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                      inputMode="numeric"
-                      placeholder="123"
-                      maxLength={4}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="mb-1.5 block text-sm font-medium">{t.checkout.installments}</label>
-                    <Select
-                      value={String(cardInstallments)}
-                      onValueChange={(v) => setInstallments(Number(v))}
-                      items={Array.from({ length: maxInstallments }, (_, i) => ({
-                        label: `${i + 1}x de ${formatBRL(total / (i + 1))}${
-                          i === 0
-                            ? ` ${t.checkout.atSight}`
-                            : i + 1 > 1
-                              ? ` ${t.checkout.noInterest}`
-                              : ""
-                        }`,
-                        value: String(i + 1),
-                      }))}
-                    >
-                      <SelectTrigger className="h-10 w-full">
-                        <SelectValue className="pr-6">
-                          {cardInstallments}x de {formatBRL(total / cardInstallments)}
-                          {cardInstallments === 1
-                            ? ` ${t.checkout.atSight}`
-                            : ` ${t.checkout.noInterest}`}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Array.from({ length: maxInstallments }, (_, i) => (
-                          <SelectItem key={i} value={String(i + 1)}>
-                            {i + 1}x de {formatBRL(total / (i + 1))}
-                            {i === 0 ? ` ${t.checkout.atSight}` : ` ${t.checkout.noInterest}`}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
-                    <Lock className="size-3.5" /> {t.checkout.secureProcessed}
-                  </p>
-                </div>
-              ) : paymentMethod === "PIX" ? (
-                <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-4 text-sm">
-                  <PixIcon className="size-6 text-primary" />
-                  <p className="text-muted-foreground">
-                    {t.checkout.pixQrCode}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-4 text-sm">
-                  <BoletoIcon className="size-6 text-primary" />
-                  <p className="text-muted-foreground">
-                    {t.checkout.boletoSent}
-                  </p>
-                </div>
-              )}
 
               <div className="rounded-xl border p-4">
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
@@ -737,7 +578,7 @@ export function CheckoutForm({ user }: CheckoutFormProps) {
                 {submitting ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
                 {submitting
                   ? t.checkout.processingOrder
-                  : fmt(t.checkout.finalizeOrder, { value: formatBRL(total) })}
+                  : t.checkout.goToPayment}
               </Button>
               <p className="text-center text-xs text-muted-foreground">
                 {t.checkout.agreeTerms}

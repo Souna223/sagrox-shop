@@ -177,7 +177,7 @@ function Hero({ t, featured }: { t: Dictionary; featured: ProductCardData[] }) {
             <div className="absolute -inset-4 rounded-3xl bg-primary-foreground/10 blur-2xl" />
             <div className="relative grid grid-cols-2 gap-4">
               {[
-                { label: t.home.paymentUpTo, value: t.home.upTo12x },
+                { label: t.home.paymentUpTo, value: t.home.card },
                 { label: t.home.pixPayment, value: t.home.pixAvailable },
                 { label: t.home.delivery, value: t.home.allBrazil },
                 { label: t.home.purchase, value: t.home.secure100 },
@@ -211,7 +211,7 @@ function TrustBar({ t }: { t: Dictionary }) {
   const items = [
     { icon: ShieldCheck, title: t.home.secureTitle, subtitle: t.home.secureSubtitle },
     { icon: Truck, title: t.home.fastTitle, subtitle: t.home.fastSubtitle },
-    { icon: CreditCard, title: t.home.installmentsTitle, subtitle: t.home.installmentsSubtitle },
+    { icon: CreditCard, title: t.home.paymentTitle, subtitle: t.home.paymentSubtitle },
     { icon: Headset, title: t.home.supportTitle, subtitle: t.home.supportSubtitle },
   ];
   return (

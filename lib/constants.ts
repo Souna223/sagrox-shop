@@ -147,11 +147,8 @@ export const BR_STATE_NAMES: Record<string, string> = BRAZIL_STATES.reduce(
   {},
 );
 
-export const INSTALLMENT_LIMITS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
-
-export const MIN_INSTALLMENT_VALUE = 5;
-
 export const SESSION_COOKIE = "wbsite.session";
 export const CART_COOKIE = "wbsite.cart";
 
-export const APP_MAX_URL = "https://api.appmax.com.br/v3";
+/** Guarda no navegador o último pedido enviado para a Stripe. */
+export const LAST_ORDER_KEY = "wbsite.last-order";
