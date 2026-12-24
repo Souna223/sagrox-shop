@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { preconnect } from "react-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,7 +27,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { fmt } from "@/lib/i18n/dictionaries";
 import { trackClient, getAttribution } from "@/lib/client-tracking";
 import { isValidCPF } from "@/lib/br";
-import { CheckoutPayment } from "@/components/storefront/checkout-payment";
+import { CheckoutPayment, preloadStripe } from "@/components/storefront/checkout-payment";
 
 type CheckoutUser = {
   id: string;
@@ -52,6 +53,7 @@ type CartItem = ReturnType<typeof useCartStore.getState>["items"][number];
 type CheckoutFormProps = {
   user: CheckoutUser | null;
   cancelled?: boolean;
+  stripePublishableKey: string | null;
 };
 
 type Step = "identification" | "delivery" | "payment";
@@ -78,7 +80,7 @@ function cartSignature(items: CartItem[]): string {
   );
 }
 
-export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
+export function CheckoutForm({ user, cancelled = false, stripePublishableKey }: CheckoutFormProps) {
   const { t } = useI18n();
   const items = useCartStore((s) => s.items);
 
@@ -132,6 +134,14 @@ export function CheckoutForm({ user, cancelled = false }: CheckoutFormProps) {
     previousStepRef.current = step;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [step]);
+
+  // Aquece a conexão e o Stripe.js antes de abrir o passo de pagamento.
+  useEffect(() => {
+    if (!stripePublishableKey) return;
+    preconnect("https://js.stripe.com");
+    preconnect("https://api.stripe.com");
+    preloadStripe(stripePublishableKey);
+  }, [stripePublishableKey]);
 
   const [email, setEmail] = useState(user?.email ?? "");
   const [name, setName] = useState(user?.name ?? "");

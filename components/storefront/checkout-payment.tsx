@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { loadStripe, type Appearance, type Stripe } from "@stripe/stripe-js";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { loadStripe, type Appearance, type Stripe, type StripePaymentElementOptions } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
   PaymentElement,
@@ -21,10 +21,25 @@ function getStripePromise(publishableKey: string): Promise<Stripe | null> {
   let promise = stripePromises.get(publishableKey);
   if (!promise) {
     promise = loadStripe(publishableKey);
+    // Sem este handler a rejeição fica sem tratamento; o mapa é limpo para nova tentativa.
+    promise.catch(() => {
+      if (stripePromises.get(publishableKey) === promise) {
+        stripePromises.delete(publishableKey);
+      }
+    });
     stripePromises.set(publishableKey, promise);
   }
   return promise;
 }
+
+export function preloadStripe(publishableKey: string): void {
+  getStripePromise(publishableKey);
+}
+
+const PAYMENT_ELEMENT_OPTIONS = {
+  paymentMethodOrder: ["pix", "card"],
+  layout: "accordion",
+} satisfies StripePaymentElementOptions;
 
 const FONTS = [{ cssSrc: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" }];
 
@@ -112,19 +127,20 @@ type CheckoutPaymentProps = {
 export function CheckoutPayment({ clientSecret, publishableKey, onConfirmingChange }: CheckoutPaymentProps) {
   const { resolvedTheme } = useTheme();
   const [attempt, setAttempt] = useState(0);
+  const [stripe, setStripe] = useState(() => getStripePromise(publishableKey));
 
   const appearance = resolvedTheme === "dark" ? DARK_APPEARANCE : LIGHT_APPEARANCE;
   const options = useMemo(
     () => ({
       clientSecret,
-      elementsOptions: { appearance, fonts: FONTS },
+      elementsOptions: { appearance, fonts: FONTS, loader: "never" as const },
     }),
     [clientSecret, appearance],
   );
-  const stripe = stripePromises.get(publishableKey) ?? getStripePromise(publishableKey);
 
   const retry = () => {
     stripePromises.delete(publishableKey);
+    setStripe(getStripePromise(publishableKey));
     setAttempt((n) => n + 1);
   };
 
@@ -144,18 +160,17 @@ function CheckoutElementsContent({
 }) {
   const { t } = useI18n();
   const checkout = useCheckoutElements();
+  const [ready, setReady] = useState(false);
   const [elementLoadError, setElementLoadError] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
+  const onLoadError = useCallback(() => setElementLoadError(true), []);
 
-  if (checkout.type === "loading") {
-    return (
-      <div className="space-y-4 rounded-2xl border border-border bg-muted/30 p-5" role="status" aria-busy="true">
-        <span className="sr-only">{t.checkout.loadingPayment}</span>
-        <div className="h-11 animate-pulse rounded-xl bg-muted" />
-        <div className="h-11 animate-pulse rounded-xl bg-muted" />
-        <div className="h-24 animate-pulse rounded-xl bg-muted" />
-      </div>
-    );
-  }
+  // Se o Payment Element não avisar que terminou, libera o pagamento após 10s.
+  useEffect(() => {
+    if (checkout.type !== "success" || ready || elementLoadError) return;
+    const timer = setTimeout(() => setReady(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [checkout.type, ready, elementLoadError]);
 
   if (checkout.type === "error" || elementLoadError) {
     return (
@@ -169,20 +184,50 @@ function CheckoutElementsContent({
   }
 
   return (
-    <PaymentForm
-      checkout={checkout.checkout}
-      onLoadError={() => setElementLoadError(true)}
-      onConfirmingChange={onConfirmingChange}
-    />
+    <div className="grid">
+      {ready ? null : (
+        <div
+          className="[grid-area:1/1] self-start space-y-4 rounded-2xl border border-border bg-muted/30 p-5"
+          role="status"
+          aria-busy="true"
+        >
+          <span className="sr-only">{t.checkout.loadingPayment}</span>
+          <div className="h-14 animate-pulse rounded-xl bg-muted" />
+          <div className="h-14 animate-pulse rounded-xl bg-muted" />
+          <div className="h-14 animate-pulse rounded-xl bg-muted" />
+          <div className="h-12 animate-pulse rounded-xl bg-muted" />
+        </div>
+      )}
+      <div
+        inert={!ready}
+        className={`[grid-area:1/1] min-w-0 transition-opacity duration-200 motion-reduce:transition-none ${
+          ready ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      >
+        {checkout.type === "success" ? (
+          <PaymentForm
+            checkout={checkout.checkout}
+            ready={ready}
+            onReady={onReady}
+            onLoadError={onLoadError}
+            onConfirmingChange={onConfirmingChange}
+          />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
 function PaymentForm({
   checkout,
+  ready,
+  onReady,
   onLoadError,
   onConfirmingChange,
 }: {
   checkout: StripeCheckoutElementsValue;
+  ready: boolean;
+  onReady: () => void;
   onLoadError: () => void;
   onConfirmingChange?: (confirming: boolean) => void;
 }) {
@@ -205,7 +250,7 @@ function PaymentForm({
   }, []);
 
   const pay = async () => {
-    if (confirming) return;
+    if (confirming || !ready) return;
     setConfirming(true);
     setError(null);
     try {
@@ -223,10 +268,7 @@ function PaymentForm({
 
   return (
     <div className="space-y-5">
-      <PaymentElement
-        options={{ paymentMethodOrder: ["pix", "card"], layout: "accordion" }}
-        onLoadError={onLoadError}
-      />
+      <PaymentElement options={PAYMENT_ELEMENT_OPTIONS} onReady={onReady} onLoadError={onLoadError} />
 
       {error ? (
         <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
@@ -239,7 +281,7 @@ function PaymentForm({
         size="lg"
         className="h-12 w-full"
         onClick={pay}
-        disabled={confirming}
+        disabled={confirming || !ready}
       >
         {confirming ? (
           <span className="flex items-center justify-center gap-2">
