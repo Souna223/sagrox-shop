@@ -28,7 +28,7 @@ export default async function AboutPage() {
   const settings = await getSettings();
 
   const values = [
-    { icon: Target, title: "Missão", text: `Levar produtos de qualidade com preço justo e entrega rápida para todo o Brasil, oferecendo uma experiência de compra simples e segura.` },
+    { icon: Target, title: "Missão", text: `Levar produtos de qualidade com preço justo e entrega para todo o Brasil, oferecendo uma experiência de compra simples e segura.` },
     { icon: Eye, title: "Visão", text: `Ser referência em compras online, combinando variedade, confiança e atendimento próximo, para que cada cliente se sinta bem atendido em todas as etapas.` },
     { icon: HeartHandshake, title: "Valores", text: `Transparência, respeito ao cliente, agilidade e compromisso com a satisfação em cada compra. O cliente é o coração do nosso negócio.` },
   ];

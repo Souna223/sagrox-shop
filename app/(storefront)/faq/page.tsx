@@ -21,7 +21,7 @@ const faqs: { question: string; answer: string }[] = [
   {
     question: "O pagamento é seguro?",
     answer:
-      "Sim. O pagamento é feito na página segura da Stripe. Os dados do seu cartão são digitados lá e não passam pelos nossos servidores.",
+      "Sim. O pagamento é feito no nosso checkout e processado pela Stripe. Os dados do seu cartão vão direto para a Stripe e não passam pelos nossos servidores.",
   },
   {
     question: "Qual o prazo de entrega?",
